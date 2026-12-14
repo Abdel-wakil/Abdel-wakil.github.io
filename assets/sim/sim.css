@@ -78,6 +78,18 @@
 .sim-wide { width: 100%; margin-top: .9rem; }
 .sim-test { display: none; }
 
+/* telemetry and torque sections under the 3D view */
+.sim-section { margin-top: 1.6rem; }
+.sim-section > .label { display: block; margin-bottom: .55rem; }
+.sim-section .sim-chart { margin-top: 0; height: 140px; }
+.sim-section .sim-hint { margin: 0 0 .7rem; }
+.sim-torque { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sim-torque canvas {
+  display: block; width: 100%; height: 132px;
+  border: 1px solid var(--border); border-radius: 6px; background: #0f1215;
+}
+@media (max-width: 700px) { .sim-torque { grid-template-columns: 1fr; } }
+
 /* loading bar */
 .sim-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: transparent; pointer-events: none; }
 .sim-progress i { display: block; height: 100%; width: 0; background: var(--teal); transition: width .15s; }

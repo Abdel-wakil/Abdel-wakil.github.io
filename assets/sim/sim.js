@@ -1,115 +1,25 @@
 // Interactive simulation of the planar biped on its boom rig: viewer and controls.
 // Physics and policy are in sim-core.js (MuJoCo WebAssembly + the trained networks, mirroring
 // rl/biped_env.py). The robot is drawn from the CAD STLs at full resolution (every triangle), with one
-// material per solid. Assets are written by rl/export_web.py in the mujoco_ws repository.
+// material per solid (render-common.js). Assets are written by rl/export_web.py in the mujoco_ws repository.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import loadMujoco from 'https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.0.1/mujoco.js';
-import { BipedSim } from './sim-core.js?v=2';
+import { BipedSim } from './sim-core.js?v=3';
+import { fetchMeshes, createStage, aimLights, addTrack, addRig, poseBodies } from './render-common.js?v=2';
 
 const BASE = new URL('./', import.meta.url);
 const $ = (id) => document.getElementById(id);
 const status = (txt) => { const el = $('sim-status'); if (el) el.textContent = txt; };
 const params = new URLSearchParams(location.search);
 
-// ------------------------------------------------------------------ loading
 async function fetchBuf(name) {
   const r = await fetch(new URL(name, BASE));
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
   return r.arrayBuffer();
-}
-
-async function fetchMeshes(total, onProgress) {
-  const r = await fetch(new URL('meshes.bin.gz', BASE));
-  if (!r.ok) throw new Error(`meshes.bin.gz: HTTP ${r.status}`);
-  const reader = r.body.getReader();
-  const parts = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    onProgress(Math.min(1, got / total));
-  }
-  const blob = new Blob(parts);
-  const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-  if (head[0] !== 0x1f || head[1] !== 0x8b) return blob.arrayBuffer();     // already decoded by the server
-  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
-
-// ------------------------------------------------------------------ materials (match the real robot)
-function makeMaterials() {
-  const P = (o) => new THREE.MeshPhysicalMaterial(o);
-  return {
-    white: P({ color: 0xdedfda, roughness: 0.58, clearcoat: 0.1, clearcoatRoughness: 0.55 }),   // printed shell
-    black: P({ color: 0x141518, roughness: 0.6, sheen: 0.25, sheenRoughness: 0.6, sheenColor: 0x2a2d33 }),  // printed parts
-    steel: P({ color: 0xb4b8bd, metalness: 1, roughness: 0.3 }),
-    copper: P({ color: 0xc0743a, metalness: 1, roughness: 0.38 }),
-    anodized: P({ color: 0x1d1f23, metalness: 0.75, roughness: 0.35 }),
-    alu: P({ color: 0xc9cdd2, metalness: 1, roughness: 0.27 }),
-    carbon: P({ color: 0x0b0c0e, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.35, envMapIntensity: 0.25 }),
-    rubber: P({ color: 0x0e0e0f, roughness: 0.9 }),
-  };
-}
-const MAT_ORDER = ['white', 'black', 'steel', 'copper', 'anodized', 'alu', 'carbon', 'rubber'];
-
-function meshGeometry(buf, g) {
-  const n = g.n_v;
-  const q = new Uint16Array(buf, g.pos_off, n * 3);
-  const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) pos[i * 3 + k] = g.lo[k] + (q[i * 3 + k] / 65535) * g.scale[k];
-  }
-  const o = new Int16Array(buf, g.nrm_off, n * 2);
-  const nrm = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {                // octahedral decode
-    let x = o[i * 2] / 32767, y = o[i * 2 + 1] / 32767;
-    const z = 1 - Math.abs(x) - Math.abs(y);
-    if (z < 0) { const ox = x; x = (1 - Math.abs(y)) * (ox >= 0 ? 1 : -1); y = (1 - Math.abs(ox)) * (y >= 0 ? 1 : -1); }
-    const l = Math.hypot(x, y, z) || 1;
-    nrm[i * 3] = x / l; nrm[i * 3 + 1] = y / l; nrm[i * 3 + 2] = z / l;
-  }
-  const idx = g.idx32 ? new Uint32Array(buf, g.idx_off, g.n_f * 3) : new Uint16Array(buf, g.idx_off, g.n_f * 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
-  for (const [start, count, mat] of g.groups) geo.addGroup(start, count, MAT_ORDER.indexOf(mat));
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-function floorTexture(renderer) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1024;
-  const x = c.getContext('2d');
-  x.fillStyle = '#2a2e33';
-  x.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 4000; i++) {             // speckle: a lab floor, not a flat colour
-    const v = 38 + Math.random() * 14;
-    x.fillStyle = `rgba(${v},${v + 3},${v + 7},0.35)`;
-    x.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
-  }
-  x.strokeStyle = 'rgba(120,135,150,0.14)';
-  x.lineWidth = 2;
-  for (let i = 0; i <= 1024; i += 102.4) {      // 10 cm lines
-    x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 1024); x.stroke();
-    x.beginPath(); x.moveTo(0, i); x.lineTo(1024, i); x.stroke();
-  }
-  x.strokeStyle = 'rgba(150,165,180,0.28)';
-  x.lineWidth = 3;
-  x.strokeRect(0, 0, 1024, 1024);               // 1 m tiles
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(30, 30);
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 // camera presets: offsets in the robot's frame (out from the pillar, along its path, up)
@@ -118,38 +28,16 @@ const VIEWS = {
   quarter: { r: 0.85, t: 0.6, z: 0.42, tz: 0.2 },
   front: { r: 0.2, t: 1.05, z: 0.3, tz: 0.2 },
   overview: { r: 2.4, t: -0.9, z: 1.55, tz: 0.15, toPivot: 0.45 },
+  hero: { r: 0.95, t: 0.55, z: 0.45, tz: 0.2 },             // the project page viewer's opening camera
 };
 
 // ------------------------------------------------------------------ drawing
 class View {
   constructor(canvas, sim, meshBuf) {
     this.sim = sim;
-    const S = sim.S;
     const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    this.scene = new THREE.Scene();
-    const sky = document.createElement('canvas');                   // soft backdrop, darker at the top
-    sky.width = 2; sky.height = 256;
-    const sg = sky.getContext('2d'), grad = sg.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#07090b'); grad.addColorStop(0.62, '#161b21'); grad.addColorStop(1, '#232930');
-    sg.fillStyle = grad; sg.fillRect(0, 0, 2, 256);
-    const skyTex = new THREE.CanvasTexture(sky);
-    skyTex.colorSpace = THREE.SRGBColorSpace;
-    this.scene.background = skyTex;
-    this.scene.fog = new THREE.Fog(0x1a1f25, 4.5, 12);
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.7;
-
-    this.camera = new THREE.PerspectiveCamera(35, 1, 0.02, 40);
-    this.camera.up.set(0, 0, 1);
+    this.stage = createStage(canvas, { small });
+    ({ renderer: this.renderer, scene: this.scene, camera: this.camera } = this.stage);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -157,53 +45,9 @@ class View {
     this.controls.minDistance = 0.25;
     this.controls.maxDistance = 8;
     this.follow = true;
-
-    this.scene.add(new THREE.HemisphereLight(0xdde6f0, 0x22262b, 0.9));
-    const key = new THREE.DirectionalLight(0xfff4e8, 2.6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.bias = -0.0002;
-    key.shadow.normalBias = 0.015;
-    key.shadow.radius = 4;
-    const sc = key.shadow.camera;
-    sc.left = -0.8; sc.right = 0.8; sc.top = 0.8; sc.bottom = -0.8; sc.near = 0.5; sc.far = 8;
-    this.key = key;
-    const rim = new THREE.DirectionalLight(0xbcd7ff, 1.1);
-    this.rim = rim;
-    this.scene.add(key, key.target, rim, rim.target);
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30),
-      new THREE.MeshStandardMaterial({ map: floorTexture(this.renderer), roughness: 0.82, metalness: 0 }));
-    floor.receiveShadow = true;
-    this.scene.add(floor);
     const [px, py] = this.pivot();
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.292, 1.308, 256),
-      new THREE.MeshBasicMaterial({ color: 0x1fe0b8, transparent: true, opacity: 0.45, depthWrite: false }));
-    ring.position.set(px, py, 0.0008);
-    this.scene.add(ring);
-
-    // the robot and rig, from the STLs
-    this.materials = makeMaterials();
-    const matList = MAT_ORDER.map((n) => this.materials[n]);
-    this.bodies = S.body_names.map(() => { const g = new THREE.Group(); this.scene.add(g); return g; });
-    for (const g of S.geoms) {
-      let obj;
-      if (g.type === 'mesh') {
-        obj = new THREE.Mesh(meshGeometry(meshBuf, g), matList);
-      } else if (g.type === 'cylinder' && g.name === 'counterweight') {
-        const geo = new THREE.CylinderGeometry(g.size[0], g.size[0], 2 * g.size[1], 64);
-        geo.rotateX(Math.PI / 2);
-        obj = new THREE.Mesh(geo, this.materials.steel);
-        this.cw = obj;
-      } else {
-        continue;
-      }
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      obj.position.set(...g.pos);
-      obj.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]);
-      this.bodies[g.body].add(obj);
-    }
+    addTrack(this.scene, px, py);
+    ({ bodies: this.bodies, cw: this.cw } = addRig(this.scene, sim.S, meshBuf));
 
     // foot paths
     this.trailOn = params.get('trail') !== '0';
@@ -250,11 +94,7 @@ class View {
   }
 
   update() {
-    const d = this.sim.data, xp = d.xpos, xq = d.xquat;
-    this.bodies.forEach((g, i) => {
-      g.position.set(xp[i * 3], xp[i * 3 + 1], xp[i * 3 + 2]);
-      g.quaternion.set(xq[i * 4 + 1], xq[i * 4 + 2], xq[i * 4 + 3], xq[i * 4]);
-    });
+    poseBodies(this.bodies, this.sim.data.xpos, this.sim.data.xquat);
     if (this.cw) this.cw.visible = this.sim.settings.cw > 0.05;
   }
 
@@ -294,10 +134,7 @@ class View {
       }
     }
     this.lastAngle = ang;
-    this.key.position.set(t.x + 1.2, t.y - 1.6, 3.2);
-    this.key.target.position.set(t.x, t.y, 0.1);
-    this.rim.position.set(t.x - 1.5, t.y + 1.4, 1.2);
-    this.rim.target.position.set(t.x, t.y, 0.2);
+    aimLights(this.stage, t);
     this.trails.forEach((tr) => {
       tr.line.visible = this.trailOn && tr.pts.length >= 6;
       if (tr.line.visible) tr.geo.setPositions(tr.pts);
@@ -345,7 +182,6 @@ function drawChart(canvas, trace, P) {
   const ty = y0 + ph - (P.speed / vmax) * ph;
   ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(w, ty); ctx.stroke();
   ctx.setLineDash([]);
-  line('tau', 1.0, 'rgba(232,96,76,0.7)');
   line('v', vmax, '#1fe0b8');
   const label = (txt, x, color) => {
     ctx.fillStyle = 'rgba(15,18,21,.85)';
@@ -353,8 +189,46 @@ function drawChart(canvas, trace, P) {
     ctx.fillStyle = color;
     ctx.fillText(txt, x, y0 + 13 * dpr);
   };
-  label('SPEED  (dashed: target)', 5 * dpr, '#1fe0b8');
-  label('PEAK MOTOR TORQUE / LIMIT', w * 0.5, 'rgba(240,120,100,0.95)');
+  label(`SPEED  ${trace[trace.length - 1].v.toFixed(2)} m/s  (dashed: target ${P.speed} m/s, top: ${vmax} m/s)`, 5 * dpr, '#1fe0b8');
+}
+
+// one motor's torque over the last 6 s, with its limit (the current limit x torque constant x gear)
+const MOTORS = [['HIP L', '#1fe0b8'], ['KNEE L', '#1fe0b8'], ['HIP R', '#e8b64c'], ['KNEE R', '#e8b64c']];
+function drawTorque(canvas, trace, i, sim) {
+  const ctx = canvas.getContext('2d');
+  const dpr = devicePixelRatio;
+  const w = canvas.width = canvas.clientWidth * dpr;
+  const h = canvas.height = canvas.clientHeight * dpr;
+  ctx.clearRect(0, 0, w, h);
+  const C = sim.C, lim = C.tau_max[i] * sim.settings.torque, ymax = C.tau_max[i] * 1.3;
+  const top = 22 * dpr, ph = h - top - 4 * dpr, mid = top + ph / 2, sy = (ph / 2) / ymax;
+  const n = 300, dx = w / n, [name, color] = MOTORS[i];
+  ctx.strokeStyle = '#262b31'; ctx.lineWidth = 1 * dpr;
+  ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+  ctx.setLineDash([3 * dpr, 4 * dpr]); ctx.strokeStyle = 'rgba(232,96,76,.7)';
+  for (const s of [1, -1]) { ctx.beginPath(); ctx.moveTo(0, mid - s * lim * sy); ctx.lineTo(w, mid - s * lim * sy); ctx.stroke(); }
+  ctx.setLineDash([]);
+  if (trace.length > 1) {
+    const x0 = (n - trace.length) * dx;
+    ctx.beginPath(); ctx.moveTo(x0, mid);
+    trace.forEach((s, k) => ctx.lineTo(x0 + k * dx, mid - Math.max(-ymax, Math.min(ymax, s.tq[i])) * sy));
+    ctx.lineTo(x0 + (trace.length - 1) * dx, mid); ctx.closePath();
+    ctx.fillStyle = color + '22'; ctx.fill();
+    ctx.beginPath();
+    trace.forEach((s, k) => { const y = mid - Math.max(-ymax, Math.min(ymax, s.tq[i])) * sy; k ? ctx.lineTo(x0 + k * dx, y) : ctx.moveTo(x0, y); });
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+  }
+  const now = trace.length ? trace[trace.length - 1].tq[i] : 0;
+  const peak = trace.reduce((m, s) => Math.max(m, Math.abs(s.tq[i])), 0);
+  const amps = (x) => Math.abs(x) / (C.gear[i] * C.kt);
+  ctx.font = `500 ${10.5 * dpr}px DM Mono, monospace`;
+  ctx.fillStyle = color; ctx.fillText(name, 6 * dpr, 14 * dpr);
+  ctx.fillStyle = '#c9d1da';
+  const txt = `${now >= 0 ? ' ' : ''}${now.toFixed(2)} N·m  ${amps(now).toFixed(1)} A   peak ${peak.toFixed(2)}`;
+  ctx.fillText(txt, w - ctx.measureText(txt).width - 6 * dpr, 14 * dpr);
+  ctx.fillStyle = 'rgba(232,96,76,.85)';
+  ctx.font = `${9 * dpr}px DM Mono, monospace`;
+  ctx.fillText(`limit ±${lim.toFixed(1)}`, 6 * dpr, mid - lim * sy - 3 * dpr);
 }
 
 // ------------------------------------------------------------------ app
@@ -363,7 +237,7 @@ async function main() {
   status('Loading the physics engine and the robot…');
   const scene = await fetch(new URL('scene.json', BASE)).then((r) => r.json());
   const bar = $('sim-progress');
-  const meshP = fetchMeshes(scene.mesh_gz_bytes, (f) => {
+  const meshP = fetchMeshes(BASE, scene.mesh_gz_bytes, (f) => {
     if (bar) bar.style.width = `${(f * 100).toFixed(1)}%`;
     status(`Loading the robot's CAD meshes: ${(f * scene.mesh_gz_bytes / 1e6).toFixed(1)} of ${(scene.mesh_gz_bytes / 1e6).toFixed(1)} MB…`);
   });
@@ -404,6 +278,7 @@ async function main() {
     view.home();
     fellAt = null;
     document.querySelectorAll('[data-policy]').forEach((b) => b.classList.toggle('on', b.dataset.policy === id));
+    document.querySelectorAll('[data-exp]').forEach((b) => b.classList.remove('on'));
     $('sim-policy-title').textContent = P.group === 'learning' ? `Learning to run: ${P.label}` : P.label;
     $('sim-policy-note').textContent = P.note;
     $('sim-policy-meta').textContent =
@@ -454,6 +329,19 @@ async function main() {
     Object.assign(sim.settings, { cw: sim.P.counterweight, torque: 1, gain: 1, delay: 0, friction: 1, noise: 0 });
     syncLabels(); sim.apply();
   };
+  const EXPERIMENTS = {                              // one-click "beyond training" cases, on the 12.10 gait
+    nocw: { cw: 0 }, weak: { torque: 0.6 }, lag: { delay: 40 }, ice: { friction: 0.3 }, soft: { gain: 0.5 },
+  };
+  document.querySelectorAll('[data-exp]').forEach((b) => {
+    b.onclick = async () => {
+      if (sim.P.id !== 'running_gait_1210') await choose('running_gait_1210');
+      Object.assign(sim.settings, { cw: sim.P.counterweight, torque: 1, gain: 1, delay: 0, friction: 1, noise: 0 },
+        EXPERIMENTS[b.dataset.exp]);
+      syncLabels();
+      sim.reset(); view.home(); fellAt = null;
+      document.querySelectorAll('[data-exp]').forEach((x) => x.classList.toggle('on', x === b));
+    };
+  });
   $('b-reset').onclick = () => { sim.reset(); view.home(); fellAt = null; };
   $('b-pause').onclick = () => { running = !running; $('b-pause').textContent = running ? 'Pause' : 'Play'; };
   $('b-back').onclick = () => sim.kick(-1);
@@ -491,6 +379,7 @@ async function main() {
   }
 
   const torqueBars = [...document.querySelectorAll('.sim-tq i')];
+  const torqueCanvases = [...document.querySelectorAll('.sim-torque canvas')];
   let last = performance.now(), debt = 0, simDone = 0, lastRate = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -527,6 +416,7 @@ async function main() {
       simDone = 0; lastRate = now;
     }
     drawChart($('sim-chart'), sim.trace, sim.P);
+    torqueCanvases.forEach((c, i) => drawTorque(c, sim.trace, i, sim));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

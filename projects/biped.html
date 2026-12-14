@@ -8,6 +8,15 @@
 <link rel="stylesheet" href="../assets/css/style.css?v=6">
 <script src="../assets/js/analytics.js?v=5" defer></script>
 <script src="../assets/js/site.js?v=5" defer></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="../assets/sim/viewer.js?v=1"></script>
 </head>
 <body>
 
@@ -63,15 +72,26 @@
 
     <div class="prose">
 
+      <figure class="figure">
+        <div class="rig-viewer">
+          <img class="rv-poster" src="../assets/img/biped/rl/rig_poster.jpg" alt="The robot on its boom rig, drawn from the CAD in the MuJoCo simulation, frozen mid-stride while running">
+          <canvas aria-label="3D view of the robot on its boom rig: drag to rotate, scroll to zoom"></canvas>
+          <div class="rv-progress"><i></i></div>
+          <span class="rv-hint">DRAG TO LOOK AROUND &middot; SCROLL TO ZOOM</span>
+          <a class="rv-cta" href="biped-sim.html">RUN THE TRAINED GAIT POLICIES &rarr;</a>
+        </div>
+        <figcaption><b>FIG. 1.1</b>The robot and its boom rig in the MuJoCo simulation, drawn from the CAD and frozen mid-stride during a learned run. Drag to look all around it. The button opens the live simulation, where the trained policies run in your browser.</figcaption>
+      </figure>
+
       <h2>OVERVIEW</h2>
       <p>The robot walks in a vertical plane, held by a boom that pivots around a central mast. It extends a single-leg design from Prof. Alexander Badri-Spr&ouml;witz's group (Mo et al., <em>Scientific Reports</em>, 2023) into a complete robot, with eleven documented design changes. Its architecture matches RABBIT, the point-foot, underactuated biped on which Hybrid Zero Dynamics was developed.</p>
       <p>Each leg has two actuated joints: hip (&plusmn;90&deg;) and knee (&minus;8.9&deg; to +43.3&deg;). A passive parallelogram linkage keeps the foot parallel to the ground through the full knee range, with no extra actuator.</p>
 
       <figure class="figure">
-        <div class="media-block fit" style="aspect-ratio: 1974 / 952;">
-          <img src="../assets/img/biped/full_rig_v2.png" alt="CAD of the full rig: the robot fully assembled on the boom, with the central pivot mast it swings around" loading="lazy">
+        <div class="media-block fit" style="aspect-ratio: 16 / 9;">
+          <iframe src="https://www.youtube.com/embed/UhXYuxlnZ0I" title="Planar bipedal robot: walking gait on the boom rig" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
-        <figcaption><b>FIG. 1.1</b>CAD of the full rig: the boom constrains the robot to the sagittal plane as it walks in a circle around the mast.</figcaption>
+        <figcaption><b>VID. 1</b>The real robot walking on the boom rig.</figcaption>
       </figure>
 
       <h2>MECHANICAL DESIGN</h2>
@@ -148,7 +168,7 @@
         <div class="media-block fit" style="aspect-ratio: 16 / 9;">
           <iframe src="https://www.youtube.com/embed/aQFGWMCPwBw" title="Planar bipedal robot: Bezier walking gait test" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
-        <figcaption><b>VID. 1</b>Walking gait: B&eacute;zier trajectory test on hardware.</figcaption>
+        <figcaption><b>VID. 2</b>B&eacute;zier gait test on the bench stand.</figcaption>
       </figure>
 
       <div class="stat-row">
@@ -188,7 +208,7 @@
         <div class="media-block fit" style="aspect-ratio: 16 / 9;">
           <iframe src="https://www.youtube.com/embed/oR-d7k2da8E" title="Planar bipedal robot: kinematic simulation" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
-        <figcaption><b>VID. 2</b>Kinematic simulation.</figcaption>
+        <figcaption><b>VID. 3</b>Kinematic simulation of a B&eacute;zier gait in RViz.</figcaption>
       </figure>
 
       <h2 id="control-strategy">CONTROL</h2>
@@ -259,21 +279,14 @@
       <figure class="figure">
         <a href="biped-sim.html" class="media-block fit sim-cta" style="aspect-ratio: 1600 / 900; display:block; position:relative;">
           <img src="../assets/img/biped/rl/sim_preview.jpg?v=2" alt="The interactive browser simulation: the robot, drawn from its CAD, running on the boom around the mast, with its foot paths traced on the floor" loading="lazy">
-          <span style="position:absolute; left:1rem; bottom:1rem; font-family:var(--ff-display); font-size:.8rem; letter-spacing:.1em; color:#0b0d0f; background:var(--teal); padding:.5rem .9rem; border-radius:3px;">RUN IT IN YOUR BROWSER &rarr;</span>
+          <span class="rv-cta">RUN THE TRAINED GAIT POLICIES &rarr;</span>
         </a>
-        <figcaption><b>FIG. 4.3</b>Interactive: the same MuJoCo model, compiled to WebAssembly, driven by the trained networks. Switch gaits, watch one learn, change the counterweight, motor limits, delay or friction, and push the robot.</figcaption>
+        <figcaption><b>FIG. 4.3</b>Interactive: the same MuJoCo model, compiled to WebAssembly, driven by the trained networks. Switch gaits, watch one learn, change the counterweight, motor limits, delay or friction, push the robot, and see each motor's torque live.</figcaption>
       </figure>
 
       <h2>STATUS &amp; NEXT STEPS</h2>
 
-      <figure class="figure">
-        <div class="media-block fit" style="aspect-ratio: 16 / 9;">
-          <iframe src="https://www.youtube.com/embed/beHfALL0_go" title="Planar bipedal robot: walking trials" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-        </div>
-        <figcaption><b>VID. 3</b>Walking trials on the boom rig.</figcaption>
-      </figure>
-
-      <p>Walking trials isolated five specific mechanical faults, each with a planned fix, with foot slip as the limiting factor. In simulation, a learned running gait now runs at 0.9&nbsp;m/s and holds up to large model errors. Next:</p>
+      <p>On hardware, the robot walks on the rig (VID.&nbsp;1). The walking trials isolated five specific mechanical faults, each with a planned fix, with foot slip as the limiting factor. In simulation, a learned running gait now runs at 0.9&nbsp;m/s and holds up to large model errors. Next:</p>
       <ul>
         <li>Fix the five mechanical faults found in the trials</li>
         <li>Fit absolute encoders to the boom pivots and run the learned policy on the ODrives: hanging test, then on the floor</li>

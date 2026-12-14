@@ -167,7 +167,8 @@ export class BipedSim {
     const tau = [0, 1, 2, 3].map((i) => Math.abs(af[C.act[i]]) / (C.tau_max[i] * this.settings.torque));
     this.tau = tau;
     this.contact = contact;
-    this.trace.push({ t: d.time, v: this.speed(), cL: contact[0], cR: contact[1], tau: Math.max(...tau), h: this.hip() });
+    const tq = [0, 1, 2, 3].map((i) => af[C.act[i]]);                          // signed joint torque, N m
+    this.trace.push({ t: d.time, v: this.speed(), cL: contact[0], cR: contact[1], tau: Math.max(...tau), h: this.hip(), tq });
     if (this.trace.length > 300) this.trace.shift();
     const h = this.hip();
     if (!(h > 0.17) || !Number.isFinite(h)) this.fell = true;
