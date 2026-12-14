@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Planar Bipedal Robot · Abdelwakil Khamsi</title>
 <meta name="description" content="A five-link, four-actuator planar bipedal robot on a boom-constrained walking rig. Custom mechanics, ODrive/CAN actuation, a ROS 2 stack built from scratch, gaits from trajectory optimisation, and running gaits learned with GPU reinforcement learning in MuJoCo, playable in the browser.">
-<link rel="stylesheet" href="../assets/css/style.css?v=5">
+<link rel="stylesheet" href="../assets/css/style.css?v=6">
 <script src="../assets/js/analytics.js?v=5" defer></script>
 <script src="../assets/js/site.js?v=5" defer></script>
 </head>
@@ -214,10 +214,10 @@
       <p><strong>Training on a laptop GPU.</strong> With MuJoCo&rsquo;s JAX backend (MJX) and Brax&rsquo;s PPO, <strong>4,096 copies of the robot</strong> train at once on a laptop RTX 3050, about 10,000 decisions per second. The policy is 3 layers of 128 neurons. Its 19 inputs are joint angles and speeds, boom pitch and speed, its previous action and a rhythm clock. Its 4 outputs are joint targets for the ODrives. Every run records a training journal: filmed snapshots, a scorecard against gait targets, live learning curves.</p>
 
       <figure class="figure">
-        <div class="media-block fit" style="aspect-ratio: 1440 / 608;">
-          <img src="../assets/img/biped/rl/learning_1208.jpg" alt="Three rows of six simulation frames: the untrained policy standing in place, the policy after 20 million decisions taking short steps, and after 152 million decisions running with long strides" loading="lazy">
+        <div class="media-block fit" style="aspect-ratio: 1800 / 911;">
+          <img src="../assets/img/biped/rl/learning_1208.jpg?v=2" alt="Three rows of six simulation frames: the untrained policy standing in place, the policy after 20 million decisions taking short steps, and after 152 million decisions running with long strides" loading="lazy">
         </div>
-        <figcaption><b>FIG. 4.1</b>One run learning from random weights: standing still (0 decisions), first running steps (20&nbsp;M), long strides at 0.89&nbsp;m/s (152&nbsp;M, about 5&nbsp;h on the GPU).</figcaption>
+        <figcaption><b>FIG. 4.1</b>One run learning from random weights: standing still (0 decisions), first running steps (20&nbsp;M), long strides at 0.89&nbsp;m/s (152&nbsp;M, about 5&nbsp;h on the GPU). Rendered from the CAD in the interactive simulation below.</figcaption>
       </figure>
 
       <p><strong>Designing the reward was the real work.</strong> The policy learns exactly what is rewarded, loopholes included, and each loophole showed up in the scorecard:</p>
@@ -229,8 +229,8 @@
       </ul>
 
       <figure class="figure">
-        <div class="media-block fit" style="aspect-ratio: 1440 / 200;">
-          <img src="../assets/img/biped/rl/stride_1210.jpg" alt="Six simulation frames across one stride of the final running policy" loading="lazy">
+        <div class="media-block fit" style="aspect-ratio: 1800 / 300;">
+          <img src="../assets/img/biped/rl/stride_1210.jpg?v=2" alt="Six simulation frames across one stride of the final running policy" loading="lazy">
         </div>
         <figcaption><b>FIG. 4.2</b>One stride of the final policy (running gait 12.10): reach, land in front of the hip, push through, lift the swing foot clear.</figcaption>
       </figure>
@@ -257,8 +257,8 @@
       <p><strong>Getting ready for the real robot.</strong> A policy that only works on the exact model will fail on hardware. The final policy trained on robots that were each slightly different: masses &plusmn;15&nbsp;%, counterweight 4&ndash;6&nbsp;kg, ODrive gains &plusmn;20&nbsp;%, torque limit, floor friction, 0&ndash;20&nbsp;ms of delay, sensor noise and random pushes. At twice those ranges all 256 test robots kept running, while the same gait trained without randomization lost some and slowed down. It needs only the four motor encoders and two new encoders on the boom pivots. No IMU and no foot-contact sensors: a rhythm clock tells it when each foot should be down.</p>
 
       <figure class="figure">
-        <a href="biped-sim.html" class="media-block fit sim-cta" style="aspect-ratio: 906 / 510; display:block; position:relative;">
-          <img src="../assets/img/biped/rl/sim_preview.jpg" alt="The interactive browser simulation: the robot running on its boom around the mast" loading="lazy">
+        <a href="biped-sim.html" class="media-block fit sim-cta" style="aspect-ratio: 1600 / 900; display:block; position:relative;">
+          <img src="../assets/img/biped/rl/sim_preview.jpg?v=2" alt="The interactive browser simulation: the robot, drawn from its CAD, running on the boom around the mast, with its foot paths traced on the floor" loading="lazy">
           <span style="position:absolute; left:1rem; bottom:1rem; font-family:var(--ff-display); font-size:.8rem; letter-spacing:.1em; color:#0b0d0f; background:var(--teal); padding:.5rem .9rem; border-radius:3px;">RUN IT IN YOUR BROWSER &rarr;</span>
         </a>
         <figcaption><b>FIG. 4.3</b>Interactive: the same MuJoCo model, compiled to WebAssembly, driven by the trained networks. Switch gaits, watch one learn, change the counterweight, motor limits, delay or friction, and push the robot.</figcaption>

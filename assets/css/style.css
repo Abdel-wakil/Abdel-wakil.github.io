@@ -821,3 +821,13 @@ footer .wrap {
   .cell:last-child { border-bottom: none; }
   .project-meta .cell { border-right: none; border-bottom: 1px solid var(--border); }
 }
+
+/* ─── SMALL SCREENS ───────────────────────────────────────── */
+@media (max-width: 640px) {
+  .wrap { padding: 0 1.15rem; }
+  .nav .wrap { height: auto; min-height: 58px; flex-wrap: wrap; gap: .35rem 1rem; padding-top: .6rem; padding-bottom: .6rem; }
+  .nav-links { gap: 1rem; flex-wrap: wrap; }
+  .nav-links a { font-size: .68rem; letter-spacing: .1em; }
+  body { font-size: 1.02rem; }
+  h1 { overflow-wrap: anywhere; }
+}

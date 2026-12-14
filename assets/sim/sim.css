@@ -78,7 +78,45 @@
 .sim-wide { width: 100%; margin-top: .9rem; }
 .sim-test { display: none; }
 
+/* loading bar */
+.sim-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: transparent; pointer-events: none; }
+.sim-progress i { display: block; height: 100%; width: 0; background: var(--teal); transition: width .15s; }
+.sim-stage.ready .sim-progress { display: none; }
+
+/* camera presets */
+.sim-views { position: absolute; top: .75rem; right: .75rem; display: flex; gap: .3rem; }
+.sim-views button {
+  font-family: var(--ff-display); font-size: .68rem; letter-spacing: .08em; cursor: pointer;
+  color: var(--muted); background: rgba(16,19,22,.72); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.08); border-radius: 3px; padding: .3rem .6rem;
+}
+.sim-views button:hover, .sim-views button.on { color: var(--teal); border-color: var(--teal-dim); }
+
+/* motor torque bars */
+.sim-tq { position: absolute; right: .75rem; bottom: .75rem; display: flex; gap: .45rem; pointer-events: none; }
+.sim-tq div { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.sim-tq div::before { content: ''; display: block; width: 10px; height: 54px; background: rgba(255,255,255,.06);
+  border-radius: 2px; position: relative; }
+.sim-tq div { position: relative; }
+.sim-tq i { position: absolute; bottom: 1.05rem; left: 50%; transform: translateX(-50%); width: 10px; height: 0;
+  max-height: 54px; background: var(--teal); border-radius: 2px; transition: height .08s; }
+.sim-tq i.hot { background: #e8604c; }
+.sim-tq span { font-family: var(--ff-display); font-size: .55rem; letter-spacing: .1em; color: var(--label); }
+.sim-stage::after {                       /* keeps the readouts legible over the floor */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
+  background: linear-gradient(transparent, rgba(8,10,12,.82));
+}
+.sim-hud, .sim-tq, .sim-views, .sim-fell { z-index: 2; }
+.sim-hud span, .sim-tq span { color: #8d97a3; }
+
+/* ?shot=1: the 3D view alone, full window (used to render the figures on the project page) */
+body.sim-shot .nav, body.sim-shot .sim-hero, body.sim-shot .sim-panel, body.sim-shot .sim-chart,
+body.sim-shot .sim-bar, body.sim-shot .sim-hint, body.sim-shot footer, body.sim-shot .sim-hud,
+body.sim-shot .sim-tq, body.sim-shot .sim-views, body.sim-shot .sim-fell { display: none !important; }
+body.sim-shot .sim-stage { position: fixed; inset: 0; aspect-ratio: auto; border: 0; border-radius: 0; z-index: 10; }
+
 @media (max-width: 1000px) {
-  .sim-layout { grid-template-columns: 1fr; }
+  .sim-layout { grid-template-columns: minmax(0, 1fr); }
+  .sim-tq { display: none; }
   .sim-stage { aspect-ratio: 4 / 3; }
 }
