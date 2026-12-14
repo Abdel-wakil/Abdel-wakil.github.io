@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Abdelwakil Khamsi · Mechanical &amp; Robotics Engineer</title>
-<meta name="description" content="Mechanical and robotics engineer (MSc, Distinction). Portfolio of robotics, mechanical design and control projects, led by a planar bipedal robot walking on trajectory-optimised gaits.">
+<meta name="description" content="Mechanical and robotics engineer (MSc, Distinction). Portfolio of robotics, mechanical design and control projects, led by a planar bipedal robot: trajectory-optimised walking on hardware and running gaits learned with GPU reinforcement learning in MuJoCo.">
 <link rel="stylesheet" href="assets/css/style.css?v=5">
 <script src="assets/js/analytics.js?v=5" defer></script>
 <script src="assets/js/site.js?v=5" defer></script>
@@ -27,7 +27,7 @@
   <div class="wrap">
     <div class="eyebrow">Mechanical + Robotics Engineer &middot; MSc, Distinction</div>
     <h1>Abdelwakil Khamsi</h1>
-    <p class="lede">I design, build and control robotic hardware. Right now: a planar bipedal robot I took from CAD to walking trials at Bournemouth University.</p>
+    <p class="lede">I design, build and control robotic hardware. Right now: a planar bipedal robot I took from CAD to walking trials at Bournemouth University, and taught to run in simulation with reinforcement learning.</p>
     <div class="btn-row">
       <a href="#projects" class="btn btn-primary">View projects &#8594;</a>
       <a href="resume.pdf?v=3" class="btn btn-outline">Download resume</a>
@@ -73,13 +73,14 @@
         <span class="featured-badge">FLAGSHIP PROJECT</span>
         <div class="fig-label">FIG. 01 &middot; MSC DISSERTATION &middot; ONGOING RESEARCH</div>
         <h3>Planar Bipedal Robot</h3>
-        <p>A five-link, four-actuator biped on a boom-constrained walking rig: 3D-printed mechanics, ODrive actuation over CAN, a ROS 2 stack built from scratch, and gaits from trajectory optimisation. Hardware paper in preparation.</p>
+        <p>A five-link, four-actuator biped on a boom-constrained walking rig: 3D-printed mechanics, ODrive actuation over CAN, a ROS 2 stack built from scratch, and gaits from trajectory optimisation. Now running at 0.9&nbsp;m/s in a MuJoCo model of the rig, with a neural-network policy trained by reinforcement learning on 4,096 simulated robots at once. Includes an interactive simulation that runs in the browser. Hardware paper in preparation.</p>
         <div class="tags">
           <span class="tag">ROS 2</span>
           <span class="tag">ODrive / CAN</span>
-          <span class="tag">Pinocchio</span>
+          <span class="tag">MuJoCo / MJX</span>
+          <span class="tag">Reinforcement learning</span>
           <span class="tag">CasADi / IPOPT</span>
-          <span class="tag">Gazebo</span>
+          <span class="tag">Pinocchio</span>
         </div>
       </div>
     </a>
@@ -239,7 +240,7 @@
       <div>
         <h4>Researcher, Planar Bipedal Robot</h4>
         <div class="org">Bournemouth University</div>
-        <p>Grant-funded MSc project continued after graduation, supervised by Dr Behnam Dadashzadeh.</p>
+        <p>Grant-funded MSc project continued after graduation, supervised by Dr Behnam Dadashzadeh. Current work: running gaits learned with reinforcement learning in a MuJoCo model of the rig, and their transfer to the hardware.</p>
         <a href="projects/biped.html" class="more">READ THE PROJECT &#8594;</a>
       </div>
     </div>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Planar Bipedal Robot · Abdelwakil Khamsi</title>
-<meta name="description" content="A five-link, four-actuator planar bipedal robot on a boom-constrained walking rig. Custom mechanics, ODrive/CAN actuation, a ROS 2 stack built from scratch, and walking gaits from trajectory optimisation.">
+<meta name="description" content="A five-link, four-actuator planar bipedal robot on a boom-constrained walking rig. Custom mechanics, ODrive/CAN actuation, a ROS 2 stack built from scratch, gaits from trajectory optimisation, and running gaits learned with GPU reinforcement learning in MuJoCo, playable in the browser.">
 <link rel="stylesheet" href="../assets/css/style.css?v=5">
 <script src="../assets/js/analytics.js?v=5" defer></script>
 <script src="../assets/js/site.js?v=5" defer></script>
@@ -29,7 +29,7 @@
     <span class="featured-badge">FLAGSHIP PROJECT</span>
     <div class="eyebrow">FIG. 01 · MSC DISSERTATION · ONGOING RESEARCH</div>
     <h1>Planar Bipedal Robot</h1>
-    <p class="lede">A five-link, four-actuator biped on a boom-constrained walking rig, built for my MSc dissertation at Bournemouth University and continued as grant-funded research. 3D-printed mechanics, ODrive actuation over CAN, a ROS 2 stack written from scratch, and gaits from trajectory optimisation on the full dynamic model.</p>
+    <p class="lede">A five-link, four-actuator biped on a boom-constrained walking rig, built for my MSc dissertation at Bournemouth University and continued as grant-funded research. 3D-printed mechanics, ODrive actuation over CAN, a ROS 2 stack written from scratch, gaits from trajectory optimisation on the full dynamic model and, most recently, running gaits learned with reinforcement learning in a MuJoCo model of the rig. <a href="biped-sim.html" style="color:var(--teal)">You can run them in your browser &rarr;</a></p>
   </div>
 </header>
 
@@ -175,7 +175,7 @@
 
       <h2>SOFTWARE &amp; SIMULATION</h2>
       <p>The ROS 2 workspace was built from scratch: robot description (URDF/SDF, launch, <code>ros2_control</code> config), control (IK, calibration, gear ratios), a B&eacute;zier foot-trajectory planner with its own designer GUI, a gait coordinator, and the vendored ODrive driver. One <code>ros2_control</code> interface is shared by Gazebo and the hardware.</p>
-      <p>Simulation runs on Gazebo Harmonic with Bullet physics, chosen because the default DART engine rejects closed kinematic loops. A hand-authored SDF closes the four-bar loop physically through <code>par_lower_joint</code>.</p>
+      <p>The first simulator was Gazebo Harmonic with Bullet physics, chosen because the default DART engine rejects closed kinematic loops. A hand-authored SDF closes the four-bar loop physically through <code>par_lower_joint</code>. It served the ROS 2 stack well, but it was too slow and too approximate for learning. The <a href="#learning" style="color:var(--teal)">learning work</a> moved to MuJoCo.</p>
 
       <figure class="figure">
         <div class="media-block fit" style="aspect-ratio: 2559 / 1374;">
@@ -204,7 +204,65 @@
         <p>Compliant position gains gave about <strong style="color:var(--teal)">0.6 Hz</strong> of tracking bandwidth, against the 5&ndash;10 Hz a swing phase needs. That gap made the case for model-based torque feedforward.</p>
       </div>
 
-      <p><strong>Trajectory-optimised gaits.</strong> Gaits now come from a constrained optimal-control problem on the full dynamic model (soft touchdown, smooth weight transfer, friction and motor limits), minimising energy and landing impact. It is transcribed in <strong>CasADi</strong>, solved with <strong>IPOPT</strong>, and outputs feedforward torques for the joint loops. The model is verified against Pinocchio, the gaits validated in simulation, and first trials run on the robot.</p>
+      <p><strong>Trajectory-optimised gaits.</strong> Walking gaits come from a constrained optimal-control problem on the full dynamic model (soft touchdown, smooth weight transfer, friction and motor limits), minimising energy and landing impact. It is transcribed in <strong>CasADi</strong>, solved with <strong>IPOPT</strong>, and outputs feedforward torques for the joint loops. The model is verified against Pinocchio, the gaits validated in simulation, and first trials run on the robot.</p>
+
+      <h2 id="learning">FROM PLANNED GAITS TO LEARNED ONES</h2>
+      <p>An optimised trajectory is one fixed motion. If the foot slips or the model is off, nothing in it reacts. The hardware trials showed both. The next step was a <strong>feedback policy</strong>: a small neural network that looks at the robot's state 50 times a second and chooses the next joint targets. It is trained by reinforcement learning on thousands of simulated robots. That required a simulator fast and faithful enough to learn in.</p>
+
+      <p><strong>A MuJoCo model of the whole rig.</strong> The robot, boom, mast and counterweight were rebuilt in MuJoCo from the CAD meshes, with the knee parallelogram as a closed loop. Each joint is driven the way the ODrive drives it: position loop, velocity loop, 14&nbsp;A current limit, velocity limit and overspeed trip, with the robot's real gains and gear ratios. Around the model I built <strong>Sim Lab</strong>, a desktop test bench. It plays any gait file the way the hardware does (position, plus velocity and torque feedforward), compares the result with hardware tracking logs, and finds the lightest counterweight a gait still works with.</p>
+
+      <p><strong>Training on a laptop GPU.</strong> With MuJoCo&rsquo;s JAX backend (MJX) and Brax&rsquo;s PPO, <strong>4,096 copies of the robot</strong> train at once on a laptop RTX 3050, about 10,000 decisions per second. The policy is 3 layers of 128 neurons. Its 19 inputs are joint angles and speeds, boom pitch and speed, its previous action and a rhythm clock. Its 4 outputs are joint targets for the ODrives. Every run records a training journal: filmed snapshots, a scorecard against gait targets, live learning curves.</p>
+
+      <figure class="figure">
+        <div class="media-block fit" style="aspect-ratio: 1440 / 608;">
+          <img src="../assets/img/biped/rl/learning_1208.jpg" alt="Three rows of six simulation frames: the untrained policy standing in place, the policy after 20 million decisions taking short steps, and after 152 million decisions running with long strides" loading="lazy">
+        </div>
+        <figcaption><b>FIG. 4.1</b>One run learning from random weights: standing still (0 decisions), first running steps (20&nbsp;M), long strides at 0.89&nbsp;m/s (152&nbsp;M, about 5&nbsp;h on the GPU).</figcaption>
+      </figure>
+
+      <p><strong>Designing the reward was the real work.</strong> The policy learns exactly what is rewarded, loopholes included, and each loophole showed up in the scorecard:</p>
+      <ul>
+        <li><strong>Skipping.</strong> Rewarding long steps made one leg lead forever (351&nbsp;mm left/right difference). Fix: a step-symmetry term, and a quick run then met 12 of 12 targets.</li>
+        <li><strong>Bounding.</strong> Rewarding airtime produced a crouched hop with the feet landing behind the hip. Airtime is cheapest that way.</li>
+        <li><strong>Running like a human.</strong> Rewarding the <em>stance sweep</em> worked: land in front of the hip, stay down while the body passes over, push off far behind. Then a further forward reach and higher foot lift.</li>
+        <li><strong>Skimming.</strong> Rewarding only the peak swing height let the foot skim 5&nbsp;mm above the floor before landing. A penalty on a foot that is low while moving forward raised that point to 30&nbsp;mm.</li>
+      </ul>
+
+      <figure class="figure">
+        <div class="media-block fit" style="aspect-ratio: 1440 / 200;">
+          <img src="../assets/img/biped/rl/stride_1210.jpg" alt="Six simulation frames across one stride of the final running policy" loading="lazy">
+        </div>
+        <figcaption><b>FIG. 4.2</b>One stride of the final policy (running gait 12.10): reach, land in front of the hip, push through, lift the swing foot clear.</figcaption>
+      </figure>
+
+      <div class="stat-row">
+        <div class="stat">
+          <div class="num">0.91 m/s</div>
+          <div class="desc">RUNNING SPEED (TARGET 0.9)</div>
+        </div>
+        <div class="stat">
+          <div class="num">0.39 m</div>
+          <div class="desc">PER STEP, 76&deg; HIP SWING</div>
+        </div>
+        <div class="stat">
+          <div class="num">4096</div>
+          <div class="desc">ROBOTS TRAINED IN PARALLEL</div>
+        </div>
+        <div class="stat">
+          <div class="num">100%</div>
+          <div class="desc">SURVIVE 2&times; THE TRAINED RANDOMIZATION</div>
+        </div>
+      </div>
+
+      <p><strong>Getting ready for the real robot.</strong> A policy that only works on the exact model will fail on hardware. The final policy trained on robots that were each slightly different: masses &plusmn;15&nbsp;%, counterweight 4&ndash;6&nbsp;kg, ODrive gains &plusmn;20&nbsp;%, torque limit, floor friction, 0&ndash;20&nbsp;ms of delay, sensor noise and random pushes. At twice those ranges all 256 test robots kept running, while the same gait trained without randomization lost some and slowed down. It needs only the four motor encoders and two new encoders on the boom pivots. No IMU and no foot-contact sensors: a rhythm clock tells it when each foot should be down.</p>
+
+      <figure class="figure">
+        <a href="biped-sim.html" class="media-block fit sim-cta" style="aspect-ratio: 906 / 510; display:block; position:relative;">
+          <img src="../assets/img/biped/rl/sim_preview.jpg" alt="The interactive browser simulation: the robot running on its boom around the mast" loading="lazy">
+          <span style="position:absolute; left:1rem; bottom:1rem; font-family:var(--ff-display); font-size:.8rem; letter-spacing:.1em; color:#0b0d0f; background:var(--teal); padding:.5rem .9rem; border-radius:3px;">RUN IT IN YOUR BROWSER &rarr;</span>
+        </a>
+        <figcaption><b>FIG. 4.3</b>Interactive: the same MuJoCo model, compiled to WebAssembly, driven by the trained networks. Switch gaits, watch one learn, change the counterweight, motor limits, delay or friction, and push the robot.</figcaption>
+      </figure>
 
       <h2>STATUS &amp; NEXT STEPS</h2>
 
@@ -215,11 +273,12 @@
         <figcaption><b>VID. 3</b>Walking trials on the boom rig.</figcaption>
       </figure>
 
-      <p>Walking trials isolated five specific mechanical faults, each with a planned fix; foot slip is now the limiting factor. Next:</p>
+      <p>Walking trials isolated five specific mechanical faults, each with a planned fix, with foot slip as the limiting factor. In simulation, a learned running gait now runs at 0.9&nbsp;m/s and holds up to large model errors. Next:</p>
       <ul>
         <li>Fix the five mechanical faults found in the trials</li>
-        <li>Solve foot slip, the current limit on optimised walking</li>
-        <li>Hardware paper for the <em>Journal of Open Hardware</em> (in preparation), then papers on the ROS 2 architecture and trajectory-optimised gaits</li>
+        <li>Fit absolute encoders to the boom pivots and run the learned policy on the ODrives: hanging test, then on the floor</li>
+        <li>Reduce the learned gait's foot slip and peak torque (it touches the 14&nbsp;A limit at every step)</li>
+        <li>Hardware paper for the <em>Journal of Open Hardware</em> (in preparation), then papers on the ROS 2 architecture, trajectory-optimised gaits and the learned gaits</li>
       </ul>
 
       <h2>GALLERY</h2>
@@ -282,6 +341,10 @@
         <div class="tags">
           <span class="tag">ROS 2 Jazzy</span>
           <span class="tag">ros2_control</span>
+          <span class="tag">MuJoCo</span>
+          <span class="tag">MJX / JAX</span>
+          <span class="tag">Brax (PPO)</span>
+          <span class="tag">WebAssembly</span>
           <span class="tag">Gazebo Harmonic</span>
           <span class="tag">Bullet Physics</span>
           <span class="tag">Pinocchio</span>
@@ -294,6 +357,8 @@
       <div class="sidebar-block">
         <span class="label">CONTROL METHODS</span>
         <ul>
+          <li>Reinforcement learning (PPO, 4,096 robots on one GPU)</li>
+          <li>Sim-to-real domain randomization</li>
           <li>Trajectory optimisation (CasADi / IPOPT)</li>
           <li>Model-based torque feedforward</li>
           <li>Parametric B&eacute;zier gaits + designer GUI</li>

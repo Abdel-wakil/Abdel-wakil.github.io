@@ -1,0 +1,84 @@
+/* Interactive simulation page (projects/biped-sim.html) */
+.sim-hero { padding-bottom: 2rem; }
+.sim-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 1.75rem;
+  margin: 1rem 0 4rem;
+  align-items: start;
+}
+.sim-stage {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #0f1215;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.sim-stage canvas { display: block; width: 100%; height: 100%; }
+.sim-status {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 2rem;
+  font-family: var(--ff-display); font-size: .85rem; letter-spacing: .06em; color: var(--muted);
+  background: rgba(11,13,15,.85);
+  pointer-events: none;
+}
+.sim-status:empty { display: none; }
+.sim-fell {
+  position: absolute; top: 1rem; left: 50%; transform: translateX(-50%);
+  font-family: var(--ff-display); font-size: .8rem; letter-spacing: .14em;
+  color: #0b0d0f; background: #e8604c; padding: .35rem .9rem; border-radius: 3px;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.sim-fell.on { opacity: 1; }
+.sim-hud {
+  position: absolute; left: .75rem; bottom: .75rem;
+  display: flex; gap: 1.1rem; flex-wrap: wrap;
+  font-family: var(--ff-display); pointer-events: none;
+}
+.sim-hud div { display: flex; flex-direction: column; line-height: 1.25; }
+.sim-hud span { font-size: .62rem; letter-spacing: .14em; color: var(--label); }
+.sim-hud b { font-weight: 500; font-size: .95rem; color: var(--teal); }
+.sim-chart {
+  display: block; width: 100%; height: 130px; margin-top: .75rem;
+  border: 1px solid var(--border); border-radius: 6px; background: #0f1215;
+}
+.sim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; }
+.sim-bar button, .sim-panel button, .sim-chip {
+  font-family: var(--ff-display); font-size: .75rem; letter-spacing: .06em;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: .45rem .8rem; cursor: pointer; transition: border-color .15s, color .15s;
+}
+.sim-bar button:hover, .sim-panel button:hover, .sim-chip:hover { border-color: var(--teal-dim); color: var(--teal); }
+.sim-bar button.on, .sim-chip.on { border-color: var(--teal); color: var(--teal); }
+.sim-sep { width: 1px; height: 1.4rem; background: var(--border); margin: 0 .25rem; }
+.sim-small { font-family: var(--ff-display); font-size: .65rem; letter-spacing: .14em; color: var(--label); }
+.sim-hint { font-size: .85rem; color: var(--label); margin-top: .5rem; }
+
+.sim-panel { display: flex; flex-direction: column; gap: 1rem; }
+.sim-block {
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+  padding: 1rem 1.1rem;
+}
+.sim-block .label { display: block; margin-bottom: .6rem; }
+.sim-block p { font-size: .9rem; color: var(--muted); line-height: 1.55; margin-bottom: .6rem; }
+.sim-block h3 { font-size: 1.05rem; margin: .8rem 0 .3rem; }
+.sim-block a { color: var(--teal); }
+.sim-meta { font-family: var(--ff-display); font-size: .72rem !important; letter-spacing: .03em; color: var(--label) !important; }
+.sim-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sim-block label {
+  display: block; font-size: .85rem; color: var(--muted); margin: .55rem 0 .1rem;
+}
+.sim-block label b { float: right; font-family: var(--ff-display); font-weight: 500; color: var(--teal); font-size: .8rem; }
+.sim-block input[type=range] { width: 100%; accent-color: var(--teal); }
+.sim-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .3rem; }
+.sim-row b { font-family: var(--ff-display); font-weight: 500; font-size: .8rem; color: var(--teal); }
+.sim-wide { width: 100%; margin-top: .9rem; }
+.sim-test { display: none; }
+
+@media (max-width: 1000px) {
+  .sim-layout { grid-template-columns: 1fr; }
+  .sim-stage { aspect-ratio: 4 / 3; }
+}

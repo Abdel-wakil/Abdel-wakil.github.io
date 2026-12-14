@@ -7,6 +7,10 @@ Static HTML/CSS site. No build step, no dependencies.
 ```
 index.html                 landing page
 projects/biped.html         Bipedal Robot (dissertation)
+projects/biped-sim.html     Interactive browser simulation of the biped (MuJoCo WebAssembly + three.js)
+assets/sim/                 its code (sim.js, sim.css) and data, written by rl/export_web.py in the
+                            mujoco_ws repo (model.mjb, meshes.bin, scene.json, policies/*.bin);
+                            re-run that script after training a new policy
 projects/life-cycle.html    Life Cycle Management Project
 projects/robotic-arm.html   3D-Printed Robotic Arm
 assets/css/style.css        shared styles

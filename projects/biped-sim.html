@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Simulation · Planar Bipedal Robot · Abdelwakil Khamsi</title>
+<meta name="description" content="Run the trained neural-network gaits of the planar bipedal robot in your browser: MuJoCo physics in WebAssembly, the same model the policies were trained on. Change the robot, push it, and watch a policy learn to run.">
+<link rel="stylesheet" href="../assets/css/style.css?v=5">
+<link rel="stylesheet" href="../assets/sim/sim.css?v=1">
+<script src="../assets/js/analytics.js?v=5" defer></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="../assets/sim/sim.js?v=1"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a href="../index.html" class="nav-mark">AK<span>/</span>PORTFOLIO</a>
+    <ul class="nav-links">
+      <li><a href="../index.html#projects">PROJECTS</a></li>
+      <li><a href="../index.html#experience">EXPERIENCE</a></li>
+      <li><a href="../resume.pdf?v=3">RESUME</a></li>
+      <li><a href="../index.html#contact">CONTACT</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="project-hero sim-hero">
+  <div class="wrap">
+    <a href="biped.html#learning" class="back-link">&#8592; Planar Bipedal Robot</a>
+    <div class="eyebrow">FIG. 01-B &middot; INTERACTIVE &middot; MUJOCO IN THE BROWSER</div>
+    <h1>Run the trained gaits yourself</h1>
+    <p class="lede">The robot below is the same MuJoCo model the gaits were trained on: 1 ms physics, the ODrive
+      position loops and current limits, the boom and counterweight. Its legs are driven by the trained
+      neural networks, which run here in your browser 50 times a second. Change the robot, push it, and see
+      what holds.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="sim-layout">
+
+    <div class="sim-main">
+      <div class="sim-stage" id="sim-stage">
+        <canvas id="sim-canvas"></canvas>
+        <div class="sim-status" id="sim-status">Loading…</div>
+        <div class="sim-fell" id="sim-fell">FELL &middot; restarting</div>
+        <div class="sim-hud">
+          <div><span>SPEED</span><b id="t-speed">–</b></div>
+          <div><span>DISTANCE</span><b id="t-dist">–</b></div>
+          <div><span>HIP HEIGHT</span><b id="t-hip">–</b></div>
+          <div><span>STEPS</span><b id="t-steps">–</b></div>
+          <div><span>REAL TIME</span><b id="t-rt">–</b></div>
+        </div>
+      </div>
+      <canvas class="sim-chart" id="sim-chart"></canvas>
+      <div class="sim-bar">
+        <button id="b-reset">Reset</button>
+        <button id="b-pause">Pause</button>
+        <button id="b-back" title="Push the robot backward (key: left arrow)">&#9664; Push back</button>
+        <button id="b-fwd" title="Push the robot forward (key: right arrow)">Push forward &#9654;</button>
+        <span class="sim-sep"></span>
+        <span class="sim-small">SPEED</span>
+        <button data-speed="1" class="on">1&times;</button>
+        <button data-speed="0.5">&frac12;&times;</button>
+        <button data-speed="0.25">&frac14;&times;</button>
+        <span class="sim-sep"></span>
+        <button id="b-follow" class="on">Follow camera</button>
+      </div>
+      <p class="sim-hint">Drag to orbit, right-drag to pan, scroll to zoom. Keys: &larr; &rarr; push, space pause, R reset.</p>
+    </div>
+
+    <aside class="sim-panel">
+      <div class="sim-block">
+        <span class="label">GAIT (TRAINED POLICY)</span>
+        <div class="sim-chips" id="sim-policies"></div>
+        <h3 id="sim-policy-title">–</h3>
+        <p id="sim-policy-note"></p>
+        <p class="sim-meta" id="sim-policy-meta"></p>
+      </div>
+
+      <div class="sim-block">
+        <span class="label">WATCH IT LEARN</span>
+        <p>Running gait 12.8 trained from random weights. Pick a snapshot along the way:</p>
+        <input type="range" id="s-learn" min="0" max="5" step="1" value="0">
+        <div class="sim-row"><b id="l-learn"></b><button id="b-learn">Load snapshot</button></div>
+      </div>
+
+      <div class="sim-block">
+        <span class="label">CHANGE THE ROBOT</span>
+        <p>The 12.10 gait was trained on randomized robots (masses, gains, friction, delay, noise). Push the
+          sliders beyond that and see where each gait breaks.</p>
+        <label>Counterweight <b id="l-cw"></b><input type="range" id="s-cw" min="0" max="8" step="0.1"></label>
+        <label>Motor current limit <b id="l-torque"></b><input type="range" id="s-torque" min="0.4" max="1.3" step="0.01"></label>
+        <label>ODrive gains <b id="l-gain"></b><input type="range" id="s-gain" min="0.3" max="2" step="0.01"></label>
+        <label>Sensing-to-motor delay <b id="l-delay"></b><input type="range" id="s-delay" min="0" max="80" step="1"></label>
+        <label>Floor friction <b id="l-friction"></b><input type="range" id="s-friction" min="0.1" max="1.5" step="0.01"></label>
+        <label>Sensor noise <b id="l-noise"></b><input type="range" id="s-noise" min="0" max="4" step="0.1"></label>
+        <button id="b-defaults" class="sim-wide">Back to the model's values</button>
+      </div>
+
+      <div class="sim-block sim-how">
+        <span class="label">HOW IT WORKS</span>
+        <p>Every 20 ms the network reads 19 numbers: joint angles and speeds, boom pitch and speed, its last
+          action and a rhythm clock. It outputs four joint targets, sent to simulated ODrives in position mode. Physics:
+          <a href="https://github.com/google-deepmind/mujoco">MuJoCo 4.0.1</a> compiled to WebAssembly. Training:
+          PPO on 4,096 robots at once on a GPU (MJX + Brax).</p>
+      </div>
+    </aside>
+
+  </div>
+  <pre id="sim-test" class="sim-test"></pre>
+</div>
+
+<footer id="contact">
+  <div class="wrap">
+    <span class="copy">&#169; 2026 Abdelwakil Khamsi</span>
+    <ul class="links">
+      <li><a href="mailto:abdelwakil55khamsi@gmail.com">EMAIL</a></li>
+      <li><a href="https://linkedin.com/in/abdelwakil-khamsi/">LINKEDIN</a></li>
+      <li><a href="https://github.com/Abdel-wakil">GITHUB</a></li>
+      <li><a href="../resume.pdf?v=3">RESUME</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
